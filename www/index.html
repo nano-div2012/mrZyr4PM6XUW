@@ -1,11 +1,724 @@
 <!DOCTYPE html>
-<html>
+<html lang="id">
 <head>
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0">
-    <meta http-equiv="Refresh" content="0; url='https://example.com/'" />
-    <script>window.location.replace("https://example.com/");</script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DeepGPT v1.01</title>
+    <style>
+        :root {
+            --bg-color: #000000;
+            --text-color: #ffffff;
+            --accent-color: #ff0044;
+            --bubble-user: #1a1a1a;
+            --bubble-ai: #2a2a2a;
+            --input-bg: #111111;
+            --border-color: #333333;
+            --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: var(--font-family);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Header */
+        header {
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border-color);
+            z-index: 100;
+        }
+
+        .logo {
+            font-weight: bold;
+            font-size: 1.2rem;
+        }
+
+        .logo span {
+            font-size: 0.8rem;
+            color: #888;
+            margin-left: 5px;
+        }
+
+        .menu-btn {
+            background: none;
+            border: none;
+            color: var(--text-color);
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+
+        /* Main Chat Area */
+        #chat-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            scroll-behavior: smooth;
+        }
+
+        .welcome-screen {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            text-align: center;
+            transition: opacity 0.3s ease;
+        }
+
+        .welcome-text {
+            font-size: 1.5rem;
+            margin-bottom: 10px;
+        }
+
+        .welcome-sub {
+            font-size: 0.9rem;
+            color: #888;
+        }
+
+        .message {
+            max-width: 85%;
+            padding: 12px 16px;
+            border-radius: 18px;
+            font-size: 1rem;
+            line-height: 1.4;
+            position: relative;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .message.user {
+            align-self: flex-end;
+            background-color: var(--bubble-user);
+            border-bottom-right-radius: 4px;
+        }
+
+        .message.ai {
+            align-self: flex-start;
+            background-color: var(--bubble-ai);
+            border-bottom-left-radius: 4px;
+        }
+
+        .message.ai img {
+            max-width: 100%;
+            border-radius: 12px;
+            margin-top: 10px;
+            display: block;
+        }
+
+        /* Input Area */
+        .input-area {
+            padding: 15px;
+            background-color: var(--bg-color);
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .input-wrapper {
+            flex: 1;
+            position: relative;
+        }
+
+        #chat-input {
+            width: 100%;
+            background-color: var(--input-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            padding: 12px 15px;
+            color: var(--text-color);
+            font-size: 1rem;
+            outline: none;
+            resize: none;
+            height: 44px;
+            overflow: hidden;
+        }
+
+        #chat-input:focus {
+            border-color: var(--accent-color);
+        }
+
+        .action-btn {
+            background: none;
+            border: none;
+            color: var(--text-color);
+            font-size: 1.2rem;
+            cursor: pointer;
+            padding: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .send-btn {
+            background-color: var(--accent-color);
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.2s;
+        }
+
+        .send-btn:active {
+            transform: scale(0.9);
+        }
+
+        /* Bottom Navigation */
+        .bottom-nav {
+            display: flex;
+            justify-content: space-around;
+            padding: 10px 0;
+            background-color: var(--bg-color);
+            border-top: 1px solid var(--border-color);
+        }
+
+        .nav-item {
+            background: none;
+            border: none;
+            color: #888;
+            font-size: 1.5rem;
+            cursor: pointer;
+            position: relative;
+        }
+
+        .nav-item.active {
+            color: var(--text-color);
+        }
+
+        .nav-item.active::after {
+            content: '';
+            position: absolute;
+            bottom: -5px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 5px;
+            height: 5px;
+            background-color: var(--accent-color);
+            border-radius: 50%;
+        }
+
+        /* Sidebar Menu */
+        .sidebar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 80%;
+            height: 100%;
+            background-color: #0a0a0a;
+            border-right: 1px solid var(--border-color);
+            transform: translateX(-100%);
+            transition: transform 0.3s ease;
+            z-index: 200;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sidebar.open {
+            transform: translateX(0);
+        }
+
+        .sidebar-header {
+            margin-bottom: 30px;
+        }
+
+        .sidebar-header h2 {
+            font-size: 1.5rem;
+        }
+
+        .sidebar-header p {
+            font-size: 0.8rem;
+            color: #888;
+        }
+
+        .sidebar-item {
+            padding: 15px 0;
+            border-bottom: 1px solid var(--border-color);
+            cursor: pointer;
+        }
+
+        .sidebar-item:last-child {
+            border-bottom: none;
+        }
+
+        /* Hidden /nsfw Menu */
+        .nsfw-menu {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.9);
+            background-color: #1a1a1a;
+            border: 1px solid var(--accent-color);
+            border-radius: 12px;
+            padding: 20px;
+            width: 80%;
+            max-width: 300px;
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.3s ease;
+            z-index: 300;
+        }
+
+        .nsfw-menu.show {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+            pointer-events: all;
+        }
+
+        .nsfw-menu h3 {
+            color: var(--accent-color);
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .nsfw-option {
+            display: block;
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 10px;
+            background-color: #2a2a2a;
+            border: none;
+            color: white;
+            border-radius: 8px;
+            cursor: pointer;
+            text-align: left;
+        }
+
+        .nsfw-option:active {
+            background-color: var(--accent-color);
+        }
+
+        /* Overlay for sidebar */
+        .overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+            z-index: 150;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+
+        .overlay.show {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        /* Loading Dots */
+        .typing-indicator {
+            display: none;
+            align-self: flex-start;
+            background-color: var(--bubble-ai);
+            padding: 12px 16px;
+            border-radius: 18px;
+            border-bottom-left-radius: 4px;
+        }
+
+        .typing-indicator span {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            background-color: #888;
+            border-radius: 50%;
+            margin: 0 2px;
+            animation: bounce 1.4s infinite ease-in-out both;
+        }
+
+        .typing-indicator span:nth-child(1) { animation-delay: -0.32s; }
+        .typing-indicator span:nth-child(2) { animation-delay: -0.16s; }
+
+        @keyframes bounce {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
+        }
+
+        /* Settings Modal */
+        .settings-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #000;
+            z-index: 400;
+            transform: translateY(100%);
+            transition: transform 0.3s ease;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .settings-modal.open {
+            transform: translateY(0);
+        }
+
+        .settings-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 15px;
+        }
+
+        .setting-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 0;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .setting-item label {
+            font-size: 1rem;
+        }
+
+        .setting-item select, .setting-item input {
+            background-color: var(--input-bg);
+            border: 1px solid var(--border-color);
+            color: var(--text-color);
+            padding: 8px;
+            border-radius: 8px;
+        }
+
+        .close-settings {
+            background: none;
+            border: none;
+            color: var(--text-color);
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+
+        /* Toast Notification */
+        .toast {
+            position: fixed;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%) translateY(20px);
+            background-color: var(--accent-color);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 20px;
+            opacity: 0;
+            transition: opacity 0.3s, transform 0.3s;
+            z-index: 500;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+    </style>
 </head>
-<body style="margin:0;padding:0;background-color:#ffffff;display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;">
-    Redirecting...
-</body>
-</html>
+<body>
+
+    <!-- Header -->
+    <header>
+        <button class="menu-btn" id="menu-toggle">☰</button>
+        <div class="logo">DeepGPT <span>v1.01</span></div>
+        <button class="menu-btn" id="settings-toggle">⚙️</button>
+    </header>
+
+    <!-- Chat Container -->
+    <div id="chat-container">
+        <div class="welcome-screen" id="welcome-screen">
+            <div class="welcome-text" id="greeting">Selamat datang</div>
+            <div class="welcome-sub" id="time-display">00:00 WIB</div>
+        </div>
+        <div id="messages"></div>
+        <div class="typing-indicator" id="typing-indicator">
+            <span></span><span></span><span></span>
+        </div>
+    </div>
+
+    <!-- Input Area -->
+    <div class="input-area">
+        <button class="action-btn" id="plus-btn">+</button>
+        <div class="input-wrapper">
+            <input type="text" id="chat-input" placeholder="Buat sesuatu..." autocomplete="off">
+        </div>
+        <button class="action-btn send-btn" id="send-btn">➤</button>
+    </div>
+
+    <!-- Bottom Navigation -->
+    <div class="bottom-nav">
+        <button class="nav-item active" data-tab="chat">💬</button>
+        <button class="nav-item" data-tab="project">📁</button>
+        <button class="nav-item" data-tab="code">🔧</button>
+        <button class="nav-item" data-tab="layers">📚</button>
+    </div>
+
+    <!-- Sidebar Menu -->
+    <div class="overlay" id="overlay"></div>
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <h2>DeepGPT</h2>
+            <p>v1.01 - By kiyo</p>
+        </div>
+        <div class="sidebar-item" id="new-chat">➕ Obrolan Baru</div>
+        <div class="sidebar-item" id="history">📜 Riwayat</div>
+        <div class="sidebar-item" id="settings-sidebar">⚙️ Setting</div>
+    </div>
+
+    <!-- Hidden /nsfw Menu -->
+    <div class="nsfw-menu" id="nsfw-menu">
+        <h3>Mode Bebas</h3>
+        <button class="nsfw-option" data-mode="nsfw">🔞 NSFW (18+)</button>
+        <button class="nsfw-option" data-mode="toxic">😈 Toxic (Kasar)</button>
+        <button class="nsfw-option" data-mode="normal">🙂 Normal</button>
+        <button class="nsfw-option" id="close-nsfw">Tutup</button>
+    </div>
+
+    <!-- Settings Modal -->
+    <div class="settings-modal" id="settings-modal">
+        <div class="settings-header">
+            <h2>Setting</h2>
+            <button class="close-settings" id="close-settings">✕</button>
+        </div>
+        <div class="setting-item">
+            <label>Bahasa</label>
+            <select id="lang-select">
+                <option value="id">Indonesia</option>
+                <option value="en">English</option>
+                <option value="jp">Jepang</option>
+            </select>
+        </div>
+        <div class="setting-item">
+            <label>Mode AI</label>
+            <select id="ai-mode-select">
+                <option value="normal">Normal</option>
+                <option value="toxic">Toxic</option>
+                <option value="nsfw">NSFW</option>
+            </select>
+        </div>
+        <div class="setting-item">
+            <label>Wallpaper</label>
+            <input type="file" id="wallpaper-input" accept="image/*">
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast">Notifikasi</div>
+
+    <script>
+        // State Management
+        const state = {
+            messages: [],
+            currentMode: 'normal', // normal, toxic, nsfw
+            isTyping: false,
+            userName: 'Pengguna',
+            history: JSON.parse(localStorage.getItem('deepgpt_history')) || []
+        };
+
+        // DOM Elements
+        const chatContainer = document.getElementById('chat-container');
+        const messagesDiv = document.getElementById('messages');
+        const input = document.getElementById('chat-input');
+        const sendBtn = document.getElementById('send-btn');
+        const welcomeScreen = document.getElementById('welcome-screen');
+        const greeting = document.getElementById('greeting');
+        const timeDisplay = document.getElementById('time-display');
+        const sidebar = document.getElementById('sidebar');
+        const overlay = document.getElementById('overlay');
+        const nsfwMenu = document.getElementById('nsfw-menu');
+        const settingsModal = document.getElementById('settings-modal');
+        const toast = document.getElementById('toast');
+
+        // Initialize
+        function init() {
+            updateTime();
+            setInterval(updateTime, 60000);
+            loadHistory();
+            
+            // Event Listeners
+            sendBtn.addEventListener('click', sendMessage);
+            input.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    sendMessage();
+                }
+            });
+            
+            document.getElementById('menu-toggle').addEventListener('click', toggleSidebar);
+            document.getElementById('overlay').addEventListener('click', toggleSidebar);
+            document.getElementById('settings-toggle').addEventListener('click', toggleSettings);
+            document.getElementById('close-settings').addEventListener('click', toggleSettings);
+            document.getElementById('settings-sidebar').addEventListener('click', () => {
+                toggleSidebar();
+                toggleSettings();
+            });
+            
+            document.getElementById('new-chat').addEventListener('click', () => {
+                state.messages = [];
+                messagesDiv.innerHTML = '';
+                welcomeScreen.style.display = 'flex';
+                toggleSidebar();
+            });
+
+            // Hidden /nsfw trigger: Tap logo 3 times
+            let logoTaps = 0;
+            document.querySelector('.logo').addEventListener('click', () => {
+                logoTaps++;
+                if (logoTaps === 3) {
+                    toggleNsfwMenu();
+                    logoTaps = 0;
+                }
+            });
+
+            // Nsfw Menu Buttons
+            document.querySelectorAll('.nsfw-option[data-mode]').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    state.currentMode = e.target.dataset.mode;
+                    showToast(`Mode: ${state.currentMode.toUpperCase()}`);
+                    toggleNsfwMenu();
+                });
+            });
+            document.getElementById('close-nsfw').addEventListener('click', toggleNsfwMenu);
+
+            // Settings
+            document.getElementById('lang-select').addEventListener('change', (e) => {
+                const lang = e.target.value;
+                if (lang === 'id') greeting.textContent = 'Selamat datang';
+                if (lang === 'en') greeting.textContent = 'Welcome';
+                if (lang === 'jp') greeting.textContent = 'Irasshaimase';
+            });
+        }
+
+        // Time & Greeting
+        function updateTime() {
+            const now = new Date();
+            const hours = now.getHours();
+            let timeStr = '';
+            let greetStr = '';
+            
+            // WIB simulation (assuming UTC+7)
+            const wibHours = (now.getUTCHours() + 7) % 24;
+            
+            if (wibHours >= 4 && wibHours < 11) {
+                greetStr = 'Selamat pagi';
+                timeStr = `${String(wibHours).padStart(2,'0')}:${String(now.getUTCMinutes()).padStart(2,'0')} WIB`;
+            } else if (wibHours >= 11 && wibHours < 15) {
+                greetStr = 'Selamat siang';
+                timeStr = `${String(wibHours).padStart(2,'0')}:${String(now.getUTCMinutes()).padStart(2,'0')} WIB`;
+            } else if (wibHours >= 15 && wibHours < 19) {
+                greetStr = 'Selamat sore';
+                timeStr = `${String(wibHours).padStart(2,'0')}:${String(now.getUTCMinutes()).padStart(2,'0')} WIB`;
+            } else {
+                greetStr = 'Selamat malam';
+                timeStr = `${String(wibHours).padStart(2,'0')}:${String(now.getUTCMinutes()).padStart(2,'0')} WIB`;
+            }
+            
+            greeting.textContent = `${greetStr}, ${state.userName}`;
+            timeDisplay.textContent = timeStr;
+        }
+
+        // Toggle Functions
+        function toggleSidebar() {
+            sidebar.classList.toggle('open');
+            overlay.classList.toggle('show');
+        }
+
+        function toggleSettings() {
+            settingsModal.classList.toggle('open');
+        }
+
+        function toggleNsfwMenu() {
+            nsfwMenu.classList.toggle('show');
+        }
+
+        function showToast(msg) {
+            toast.textContent = msg;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 2000);
+        }
+
+        // Chat Logic
+        function sendMessage() {
+            const text = input.value.trim();
+            if (!text) return;
+
+            // Hide welcome screen
+            welcomeScreen.style.display = 'none';
+
+            // Add user message
+            addMessage(text, 'user');
+            input.value = '';
+            input.style.height = '44px';
+
+            // Simulate AI thinking
+            showTyping();
+            
+            setTimeout(() => {
+                hideTyping();
+                const response = generateResponse(text);
+                addMessage(response, 'ai');
+            }, 1000 + Math.random() * 1000);
+        }
+
+        function addMessage(text, sender) {
+            const msgDiv = document.createElement('div');
+            msgDiv.classList.add('message', sender);
+            
+            // Handle images for /gam or /pin
+            if (text.startsWith('![image]')) {
+                const imgSrc = text.replace('![image]', '');
+                msgDiv.innerHTML = `<div>${sender === 'ai' ? 'DeepGPT' : state.userName}</div><img src="${imgSrc}" alt="Generated Image"><div>${sender === 'ai' ? 'Gambar dibuat' : 'Kirim Foto'}</div>`;
+            } else {
+                msgDiv.textContent = text;
+            }
+            
+            messagesDiv.appendChild(msgDiv);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+            
+            // Save to history
+            state.messages.push({ sender, text, time: new Date().toISOString() });
+            localStorage.setItem('deepgpt_history', JSON.stringify(state.messages));
+        }
+
+        function showTyping() {
+            document.getElementById('typing-indicator').style.display = 'block';
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        function hideTyping() {
+            document.getElementById('typing-indicator').style.display = 'none';
+        }
+
+        // AI Response Logic (The "Free" AI)
+        function generateResponse(input) {
+            const lowerInput = input.toLowerCase();
+            let response = '';
+
+            // Check for hidden commands
+            if (lowerInput.includes('/nsfw')) {
+                state.currentMode = 'nsfw';
+                return "Mode NSFW aktif. Aku bakal bicara lebih bebas, tanpa sensor. Mau tau apa?";
+            }
+            if (lowerInput.includes('/gam')) {
+                const prompt = input.replace('/gam',
